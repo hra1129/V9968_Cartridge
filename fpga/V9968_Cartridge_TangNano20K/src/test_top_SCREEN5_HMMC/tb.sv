@@ -80,9 +80,7 @@ module tb ();
 
 	//	HDMI
 	wire			tmds_clk_p;
-	wire			tmds_clk_n;
 	wire	[2:0]	tmds_d_p;
-	wire	[2:0]	tmds_d_n;
 
 	wire			O_sdram_clk;
 	wire			O_sdram_cke;
@@ -131,10 +129,12 @@ module tb ();
 		.dipsw					( dipsw					),
 		.ws2812_led				( ws2812_led			),
 		.button					( button				),
+		.i2s_bclk				( 1'b0					),
+		.i2s_lrclk				( 1'b0					),
+		.i2s_din				( 1'b0					),
+		.i2s_en					( 1'b0					),
 		.tmds_clk_p				( tmds_clk_p			),
-		.tmds_clk_n				( tmds_clk_n			),
 		.tmds_d_p				( tmds_d_p				),
-		.tmds_d_n				( tmds_d_n				),
 		.O_sdram_clk			( O_sdram_clk			),
 		.O_sdram_cke			( O_sdram_cke			),
 		.O_sdram_cs_n			( O_sdram_cs_n			),

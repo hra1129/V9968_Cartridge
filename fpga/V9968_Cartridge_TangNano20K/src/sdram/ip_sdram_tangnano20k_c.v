@@ -108,7 +108,6 @@ module ip_sdram #(
 	localparam	[4:0]	c_main_state_ready					= 5'd10;
 	localparam	[4:0]	c_main_state_activate				= 5'd11;
 	localparam	[4:0]	c_main_state_nop1					= 5'd12;
-	localparam	[4:0]	c_main_state_nop2					= 5'd13;
 	localparam	[4:0]	c_main_state_read_or_write			= 5'd14;
 	localparam	[4:0]	c_main_state_nop3					= 5'd15;
 	localparam	[4:0]	c_main_state_data_fetch				= 5'd16;
@@ -140,6 +139,7 @@ module ip_sdram #(
 	reg		[31:0]				ff_sdr_write_data;
 	reg		[ 3:0]				ff_sdr_dq_mask;
 	reg		[31:0]				ff_sdr_read_data;
+	reg							ff_sdr_read_data_pre_en;
 	reg							ff_sdr_read_data_en;
 	reg							ff_do_command;
 	reg							ff_write;
@@ -212,6 +212,10 @@ module ip_sdram #(
 					ff_main_state		<= c_main_state_nop1;
 					ff_do_main_state	<= 1'b1;
 				end
+			c_main_state_nop1:
+				//	ACT -> READ/WRITE and PRE-all -> REF are 2clk (23.3ns): tRCD/tRP >= 18ns.
+				//	tRAS is guaranteed by the SDRAM's auto precharge (tRAS lockout).
+				ff_main_state		<= c_main_state_read_or_write;
 			c_main_state_read_or_write:
 				begin
 					if( ff_do_refresh ) begin
@@ -449,13 +453,14 @@ module ip_sdram #(
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
-			ff_sdr_read_data_en	<= 1'b0;
+			ff_sdr_read_data_pre_en	<= 1'b0;
+			ff_sdr_read_data_en		<= 1'b0;
 		end
-		else if( ff_main_state == c_main_state_finish ) begin
-			ff_sdr_read_data_en	<= ~ff_write & ~ff_do_refresh;
-		end
-		else if( ff_sdr_read_data_en ) begin
-			ff_sdr_read_data_en	<= 1'b0;
+		else begin
+			//	The read data is captured 1clk earlier than the VDP expects, because ACT -> READ is 2clk.
+			//	This spare clock is reserved for the second data beat of a future x16 BL=2 SDRAM.
+			ff_sdr_read_data_pre_en	<= (ff_main_state == c_main_state_finish) ? (~ff_write & ~ff_do_refresh) : 1'b0;
+			ff_sdr_read_data_en		<= ff_sdr_read_data_pre_en;
 		end
 	end
 

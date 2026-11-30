@@ -33,6 +33,10 @@ Adaptations to the current top module (`src/tangnano20k_vdp_cartridge.v`):
   wires/connections from HMMC's tb are removed.
 - The top's `mspi_*` (SPI ROM) ports are omitted (unconnected) — the
   bench never touches the config ROM path.
+- (2026-11-30) The top gained the I2S inputs `i2s_bclk/lrclk/din/en`;
+  the bench ties them to 0, and run.bat compiles
+  `..\i2s\ip_i2s_receiver.v`. All `test_top_*` benches now share this
+  run.bat file list and dummy.v.
 - Ports stay 0x88-based (`dipsw = 0`), as in the other benches.
 
 Scenario (new):

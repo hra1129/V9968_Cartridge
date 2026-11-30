@@ -4,6 +4,7 @@ vlog MT48LC2M32B2.v
 vlog dummy.v
 vlog ..\debugger\ip_debugger.v
 vlog ..\hdmi_converter\hdmi_converter.v
+vlog ..\i2s\ip_i2s_receiver.v
 vlog ..\geo3d\geo3d_bus.v
 vlog ..\geo3d\geo3d_core.v
 vlog ..\geo3d\geo3d_engine.v
