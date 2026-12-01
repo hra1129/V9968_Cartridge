@@ -4,12 +4,16 @@
 - `vdp_timing_control_ssg.v` で、1ライン（half_count 0～5471）に REF を4回（half_count 192, 288, 384, 480）発行し、V ブランキング中（`ff_v_active`=0）は 576 を加えて5回にした。
   - 64ms あたりの回数：60Hz で約4211回（1098回/フレーム）、50Hz で約4344回（1353回/フレーム）。192ライン表示ではさらに増える。
   - half_count 0～623 には BG/スプライトの VRAM 読み出しがない（BG は 624 から、スプライト情報収集は16枚選択時でも half_count 5458 で終わる）。各 REF 位置は16の倍数で c_timming_a に揃い、間隔は 96 clk ある。
-- RTL シミュレーション（SCREEN5、SP3/SP2 と S16 で16枚選択、60Hz/50Hz）で、全ラインの REF 回数が 4回または5回であることと、REF の前後の VRAM アクセスとの衝突がないことを確認した。VDPCHK・VDPREG 全項目 NG なし。実機とタイミング（論理合成後のスラック）は未確認。
+- RTL シミュレーション（SCREEN5、SP3/SP2 と S16 で16枚選択、60Hz/50Hz）で、全ラインの REF 回数が 4回または5回であることと、REF の前後の VRAM アクセスとの衝突がないことを確認した。VDPCHK・VDPREG 全項目 NG なし。
+- 実機（TangNano20K）で動作を確認した。以前は表示が崩れていた「ファミリースタジアム」が正常に表示されるようになった。リフレッシュ不足でデータが化けていた可能性が高い。
 - x16 の外付け SDRAM（BL=2）にしても、REF はデータバス幅に依存しないため、この発行位置・回数はそのまま使える。
 - `ip_sdram_tangnano20k_c.v` で、ACT→READ/WRITE（およびリフレッシュ時の PRE-all→REF）の間隔を 3clk から 2clk（23.3ns、tRCD/tRP 18ns 以上）に縮めた。tRAS はオートプリチャージの tRAS ロックアウトで SDRAM 側が保証する。
   - `vdp_vram_interface.v` は、要求の次の 8clk 枠で `vram_rdata_en` が来る前提で読み出しデータの行き先を選ぶ。データが 1clk 早く届くと前の要求の行き先へ渡ってしまい、VDP コマンドが止まった。そこで `bus_rdata_en` を 1clk 遅らせ、VDP から見た読み出しタイミングは従来どおりにした。この 1clk は、将来 x16・BL=2 にしたときの2ワード目の受け取りに使う想定。
   - test_top 系ベンチで SDRAM モデルのタイミング違反なし。実測で ACT→READ/WRITE、PRE-all→REF とも全回 2clk。
 - `test_top_*` 系のテストベンチを現在のトップモジュールに合わせた。run.bat のファイル一覧を現在の .gprj と同じにし（旧 `..\th9958\` 参照と `ip_i2s_receiver.v` の欠落を修正）、dummy.v を `Gowin_rPLL2.clkoutd`・`hdmi_tx` スタブ入りに揃え、tb.sv から存在しない `tmds_clk_n`/`tmds_d_n` を外して I2S 入力を 0 に固定して接続した。
+  - LINE・LRMM は最初の 512×512 HMMV が完了待ちの上限（10000）に届かずタイムアウトしていたため、他のベンチと同じ 1000000 にした。
+  - 結果：HINTR、HMMC、HMMC2、HMMC3、HMMM、HMMM2、HMMV、SP2、LMCM、LINE、LRMM は Errors 0。SCREEN6_LOGO はスクロールの判定で Fatal（OK=1、STALE=669、OTHER=2）になるが、今回の変更前（HEAD）でも同じ数値で失敗するため既存の問題。原因は未調査。
+  - `sdram/test001` は旧 8/16bit バス用のベンチで、変更前でも 17 エラーになる。今回は修正していない。
 
 ## 2026-11-22 LFMM・LFMC 終了時の NY・DY を元に戻す
 
