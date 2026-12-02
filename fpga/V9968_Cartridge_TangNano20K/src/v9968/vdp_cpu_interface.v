@@ -111,6 +111,7 @@ module vdp_cpu_interface (
 	input				status_hsync,				//	S#2 bit5
 	input				status_vsync,				//	S#2 bit6
 	input				status_transfer_ready,		//	S#2 bit7
+	input				color_write_hold,			//	1: R#44 書き込みを保留する (LMMC/HMMC/LFMC で TR=0)
 	input		[7:0]	status_color,				//	S#7
 	input		[8:0]	status_border_position,		//	S#8, S#9
 	input				vram_access_mask,			//	MXC
@@ -185,6 +186,7 @@ module vdp_cpu_interface (
 	reg					ff_port4;
 	wire				w_write;
 	wire				w_read;
+	wire				w_color_write_hold;
 	reg		[7:0]		ff_bus_rdata;
 	reg					ff_bus_rdata_en;
 	reg		[4:0]		ff_screen_mode;
@@ -308,7 +310,7 @@ module vdp_cpu_interface (
 			ff_bus_valid	<= 1'b0;
 		end
 		else if( ff_bus_valid ) begin
-			if( !ff_busy ) begin
+			if( !ff_busy && !w_color_write_hold ) begin
 				ff_bus_valid <= 1'b0;
 			end
 		end
@@ -327,7 +329,13 @@ module vdp_cpu_interface (
 
 	assign bus_ready	= ~ff_bus_valid;
 
-	assign w_write		= ff_bus_valid &  ff_bus_write & ~ff_busy;
+	//	LMMC/HMMC/LFMC 実行中で TR=0 の間の R#44 書き込み (port#1 直接 / port#3 間接) は
+	//	受け付けを保留する。bus_write_done が遅れるので msx_slot が /WAIT を出し続ける。
+	assign w_color_write_hold = color_write_hold & ff_bus_valid & ff_bus_write &
+	                            ((ff_port1 & ff_2nd_access & ff_bus_wdata[7] & (ff_bus_wdata[5:0] == 6'd44)) |
+	                             (ff_port3 & (ff_register_pointer == 6'd44)));
+
+	assign w_write		= ff_bus_valid &  ff_bus_write & ~ff_busy & ~w_color_write_hold;
 	assign w_read		= ff_bus_valid & ~ff_bus_write & ~ff_busy;
 	assign bus_write_done = w_write;
 	assign w_set_vram_read_address = w_write && ff_port1 && ff_2nd_access &&

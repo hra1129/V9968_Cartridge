@@ -76,7 +76,7 @@ module tb_vram_prefetch_wait;
 		.sprite_overmap_id(5'd31), .clear_border_detect(), .read_color(),
 		.register_write(), .register_num(), .register_data(),
 		.status_command_execute(1'b0), .status_field(1'b0), .status_border_detect(1'b0),
-		.status_hsync(1'b0), .status_vsync(1'b0), .status_transfer_ready(1'b0),
+		.status_hsync(1'b0), .status_vsync(1'b0), .status_transfer_ready(1'b0), .color_write_hold(1'b0),
 		.status_color(8'd0), .status_border_position(9'd0),
 		.vram_access_mask(vram_access_mask), .force_highspeed(1'b0),
 		.reg_screen_mode(), .reg_sprite_magify(), .reg_sprite_16x16(), .reg_display_on(),

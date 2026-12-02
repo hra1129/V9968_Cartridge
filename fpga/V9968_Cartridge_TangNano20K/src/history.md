@@ -1,3 +1,10 @@
+## 2026-12-02 LMMC/HMMC/LFMC の TR=0 中の R#44 書き込みを /WAIT で待たせる
+
+- FPGA MSXtR の R800 モードで、漢字 BASIC の表示が崩れた。V9968 カートリッジは VDP アクセスごとに /WAIT を出し、VDP インターフェースが受け付けた時点（`bus_vdp_write_done`）で解除している。VRAM アクセス中（busy）は次のアクセスを受け付けないので待たされるが、LMMC/HMMC/LFMC 実行中で TR=0 の間の R#44 書き込みは即受け付けられ、前のバイトを VRAM へ書き終える前の色が上書きされて取りこぼしていた。実機の V9958 も同じく取りこぼすが、実機 turboR は S1990 が R800 の VDP アクセス間隔を空けるので問題にならない。
+- `vdp_command.v` に `color_write_hold`（コマンド実行中、TR=0、コマンドが LMMC/HMMC/LFMC）を追加した。`vdp_cpu_interface.v` は、port#1 の2バイト目（80h+44）または port#3（R#17=44）による R#44 書き込みのとき、`color_write_hold` の間は受け付けを保留する。`bus_vdp_write_done` が遅れるので、msx_slot が /WAIT を出し続ける。TR=1 になるか、コマンドが終了すると受け付ける。TR をポーリングするソフトでは待ちは発生しない。
+- `test_top_SCREEN5_LMMC_WAIT` を追加した。/WAIT に従う Z80 の I/O サイクルで、TR をポーリングせずに LMMC の R#44 を port#3（間隔 2T）と port#1（間隔 0T）で連続して書き、VRAM の内容を確認する。PASS（/WAIT 延長 185 回、60 回）。保留を無効にすると取りこぼしてコマンドが終わらない（タイムアウト）ことも確認した。
+- `test_vdp_cpu_interface`、`test_vram_prefetch_wait` のテストベンチに `color_write_hold` 入力（0 固定）を追加した。`tb_port1_latch_reset`、`tb_sprite_overmap_status`、`test_vram_prefetch_wait`、`test_vdp_command` は PASS。`test_vdp_cpu_interface` のメイン tb は、以前からポート不足でエラボレーションできない（今回の変更とは無関係）。
+- 実機では未検証。
 ## 2026-11-30 SDRAM のオートリフレッシュ回数を 64ms あたり 4096回以上にする
 
 - 従来は 2 h-line（5472 clk）に1回だけ REF を発行しており、64ms あたり約1005回と、一般的な SDRAM（4096回/64ms）の約1/4しかなかった。今後の外付け SDRAM（TangPrimer25K）も見据え、内蔵 SDRAM 専用の最適化はせずに 4096回/64ms を満たすようにした。

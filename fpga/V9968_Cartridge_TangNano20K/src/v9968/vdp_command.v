@@ -77,6 +77,7 @@ module vdp_command (
 	output				status_command_execute,			//	S#2 bit0
 	output				status_border_detect,			//	S#2 bit4
 	output				status_transfer_ready,			//	S#2 bit7
+	output				color_write_hold,				//	1: CPU→R#44 書き込みを TR=1 まで保留する
 	output		[7:0]	status_color,					//	S#7
 	output		[8:0]	status_border_position,			//	S#8, S#9
 	//	Screen mode
@@ -2143,6 +2144,10 @@ module vdp_command (
 	assign status_command_execute	= ff_command_execute;
 	assign status_border_detect		= ff_border_detect;
 	assign status_transfer_ready	= ff_transfer_ready;
+	//	LMMC/HMMC/LFMC が前のバイトを VRAM へ書き終える前 (TR=0) の R#44 書き込みは
+	//	取りこぼされるため、TR=1 になるまで CPU 側を待たせる (/WAIT)。
+	assign color_write_hold			= ff_command_execute && !ff_transfer_ready &&
+	                                  (ff_command == c_lmmc || ff_command == c_hmmc || ff_command == c_lfmc);
 	assign status_color				= ff_status_color;
 	assign status_border_position	= ff_sx[16:8];
 endmodule

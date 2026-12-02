@@ -106,6 +106,7 @@ module tb ();
 	reg					status_command_enable;		//	S#2 bit0
 	reg					status_border_detect;		//	S#2 bit4
 	reg					status_transfer_ready;		//	S#2 bit7
+	reg					color_write_hold = 1'b0;
 	reg			[7:0]	status_color;				//	S#7
 	reg			[8:0]	status_border_position;		//	S#8, S#9
 
@@ -860,6 +861,7 @@ module tb_sprite_overmap_status ();
 		.status_hsync(1'b0),
 		.status_vsync(1'b0),
 		.status_transfer_ready(1'b0),
+		.color_write_hold(1'b0),
 		.status_color(8'd0),
 		.status_border_position(9'd0),
 		.vram_access_mask(1'b0),
@@ -1146,6 +1148,7 @@ module tb_port1_latch_reset ();
 		.status_hsync(1'b0),
 		.status_vsync(1'b0),
 		.status_transfer_ready(1'b0),
+		.color_write_hold(1'b0),
 		.status_color(8'd0),
 		.status_border_position(9'd0),
 		.vram_access_mask(1'b0),
