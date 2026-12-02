@@ -467,6 +467,7 @@ static int x2 = 256;
 static int pattern2 = 0;
 
 static int run_demo = 0;
+unsigned char org_screen_mode = 0;	//	起動時の SCREEN モード（終了時に戻す）
 static int message_state = 32;
 static int mag = 0;
 static int scroll_x = 0, scroll_y = 0;
@@ -837,6 +838,8 @@ void initializer( void ) {
 	int i, p, x, pattern;
 	unsigned char c[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 14 };
 
+	org_screen_mode = bpeek( 0xFCAF );	//	SCRNMOD を保存（終了時にこのモードへ戻す）
+
 	if( !init_vdp() ) {
 		printf( "Cannot find V9968.\n" );
 		exit(0);
@@ -944,9 +947,9 @@ void terminator( void ) {
 	}
 	_ei();
 
-	//	いったん SCREEN 3 に変える
+	//	起動時の SCREEN モードに戻す
 	#asm
-	ld		a, 3
+	ld		a, (_org_screen_mode)
 	ld		ix, 0x005f		//	CHGMOD
 	ld		iy, ( 0xFCC1 - 1 )
 	call	0x001C			//	CALSLT

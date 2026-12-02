@@ -32,6 +32,10 @@ int init_vdp( void ) {
 	//	まず本体内を調べる
 	vdp_port1 = 0x99;
 	_di();
+	//	Port#4 の LockExtReg を解除する (bit7=0 を書く)。
+	//	リセット時はロックされており、解除しないと R#20/R#21/R#28～R#30 への
+	//	書き込みが無視され、V9958互換モードのまま ID も V9958 の値になる。
+	outp( vdp_port1 + 3, 0x00 );
 	vdp_write_reg( 21, 0x3A );
 	vdp_write_reg( 15, 1 );
 	id = (vdp_read_stat() >> 1) & 0x1F;
@@ -44,6 +48,8 @@ int init_vdp( void ) {
 	//	拡張スロットを調べる
 	vdp_port1 = 0x89;
 	_di();
+	//	Port#4 の LockExtReg を解除する (bit7=0 を書く)。同上。
+	outp( vdp_port1 + 3, 0x00 );
 	vdp_write_reg( 21, 0x3A );
 	vdp_write_reg( 15, 1 );
 	id = (vdp_read_stat() >> 1) & 0x1F;
