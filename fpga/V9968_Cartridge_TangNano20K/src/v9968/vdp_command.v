@@ -1120,8 +1120,10 @@ module vdp_command (
 			//	  カラーラッチの更新＋次フェッチの再アームとして扱う)
 			ff_transfer_ready		<= 1'b0;
 		end
-		else if( ff_state == c_state_lmmc_next || ff_state == c_state_hmmc_next || (ff_state == c_state_lfmc_next && ff_bit_count == 3'd0) ) begin
+		else if( ff_state == c_state_lmmc_next || ff_state == c_state_hmmc_next ||
+				 (ff_state == c_state_lfmc_next && (ff_bit_count == 3'd0 || w_nx_end || w_sx_overflow || w_dx_overflow)) ) begin
 			//	lmmc, hmmc, lfmc が VRAM へ書き終えたので、転送許可 (CPU→R#44)
+			//	lfmc は 1 バイト (8 ドット) を使い切ったときと、行末 (残りのビットは捨てる) で次のバイトを要求する
 			ff_transfer_ready		<= 1'b1;
 		end
 		else if( ff_command == c_lfmc && ff_start ) begin
@@ -1953,6 +1955,10 @@ module vdp_command (
 					else begin
 						ff_state				<= c_state_lfmc;
 					end
+				end
+				else if( ff_bit_count == 3'd0 ) begin
+					//	1 バイト (8 ドット) を使い切ったので、次のバイトが書かれるのを待つ
+					ff_state				<= c_state_lfmc;
 				end
 				else begin
 					ff_state				<= c_state_lfmc_read;

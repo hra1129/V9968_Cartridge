@@ -33,6 +33,7 @@ module tb;
 	reg [7:0] pending_data;
 	reg [2:0] pending_cycles;
 	reg test_passed = 1'b0;
+	reg [7:0] text_back_color = 8'd0;
 
 	always #5 clk = ~clk;
 
@@ -50,7 +51,7 @@ module tb;
 		.status_transfer_ready(transfer_ready), .status_color(status_color),
 		.status_border_position(), .screen_mode(screen_mode),
 		.reg_yjk_mode(1'b0), .vram_interleave(vram_interleave),
-		.reg_text_back_color(8'd0), .reg_command_enable(1'b1),
+		.reg_text_back_color(text_back_color), .reg_command_enable(1'b1),
 		.reg_command_high_speed_mode(1'b1), .reg_ext_command_mode(1'b1),
 		.reg_vram256k_mode(vram256k_mode), .reg_command_src_bank(src_bank), .reg_command_dst_bank(dst_bank),
 		.vram_access_mask(), .intr_command_end()
@@ -361,7 +362,65 @@ module tb;
 		end
 	endtask
 
+	//	LFMC: every row starts with a new byte, the unused bits of the last byte of a row are discarded.
+	task automatic test_lfmc(input integer dx, input integer dy, input integer nx, input integer ny);
+		integer i, row, bit_index, x, a, shift, nb, timeout;
+		reg [7:0] data;
+		begin
+			reset_case(10'h008, 1'b0);
+			text_back_color = 8'h03;
+			nb = (nx + 7) / 8;
+			for (i = 0; i < 262144; i = i + 1) begin
+				memory[i] = 8'h55;
+				expected_memory[i] = 8'h55;
+			end
+			for (row = 0; row < ny; row = row + 1) begin
+				for (bit_index = 0; bit_index < nx; bit_index = bit_index + 1) begin
+					data = lfmm_font(row * nb + bit_index / 8);
+					x = dx + bit_index;
+					a = (dy + row) * 128 + x / 2;
+					shift = (x % 2) ? 0 : 4;
+					expected_memory[a] = (expected_memory[a] & ~(8'h0F << shift)) |
+						((data[7 - bit_index % 8] ? 8'h0F : 8'h03) << shift);
+				end
+			end
+
+			set_destination(dx);
+			write_reg(6'd38, dy);
+			write_reg(6'd40, nx[7:0]);
+			write_reg(6'd41, {7'd0, nx[8]});
+			write_reg(6'd42, ny[7:0]);
+			write_reg(6'd43, 8'd0);
+			write_reg(6'd44, 8'h0F);
+			write_reg(6'd45, 8'h00);
+			write_reg(6'd46, 8'h20);
+			for (i = 0; i < ny * nb; i = i + 1) begin
+				timeout = 0;
+				while (transfer_ready !== 1'b1 && timeout < 2000) begin
+					@(negedge clk);
+					timeout = timeout + 1;
+				end
+				if (transfer_ready !== 1'b1)
+					$fatal(1, "LFMC nx=%0d: TR did not rise for byte %0d", nx, i);
+				repeat ((i % 3) * 7) @(negedge clk);
+				write_reg(6'd44, lfmm_font(i));
+			end
+			wait_command_end();
+			text_back_color = 8'd0;
+
+			for (i = 0; i < 262144; i = i + 1) begin
+				if (memory[i] !== expected_memory[i])
+					$fatal(1, "LFMC nx=%0d ny=%0d: addr=%h got=%h expected=%h", nx, ny, i, memory[i], expected_memory[i]);
+			end
+			$display("LFMC dx=%0d nx=%0d ny=%0d passed", dx, nx, ny);
+		end
+	endtask
+
 	initial begin
+		test_lfmc(5, 1, 8, 3);
+		test_lfmc(5, 1, 12, 3);
+		test_lfmc(4, 2, 3, 4);
+		test_lfmc(7, 0, 17, 2);
 		test_fg4(10'h001, 1'b0);
 		test_fg4(10'h002, 1'b0);
 		test_fg4(10'h004, 1'b0);
